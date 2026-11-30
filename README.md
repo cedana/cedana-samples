@@ -64,11 +64,12 @@ Built with the other `gpu_smr/*.cu` samples, so in every image (`/app/gpu_smr/..
 | `kv_offload_heap` | vLLM's CPU KV-cache offload (`SimpleCPUOffloadConnector`) as CUDA calls, no Python: per region `torch.zeros` (`posix_memalign(64)`) + `pin_tensor` (`cudaHostRegister(ptr, nbytes, 0)`), one region of 0x46f78 bytes served from the brk heap's top chunk (a customer's prefill worker, CED-2563) next to large mmap'd ones; every step a forward kernel, a load (`srcAccessOrder` ANY) and a store (STREAM, waiting on a compute-done event) as one `cuMemcpyBatchAsync` each from a copy thread on low-priority streams, polled with `cudaEventQuery`. Checks every block, live neighbours on the heap region's pages, and a late registration (712 on a second one); prints `THROUGHPUT` to compare with a native run. About 250 MiB of host memory. |
 | `device_globals` | `__device__`/`__constant__` scalars and arrays written by `cudaMemcpyToSymbol(Async)` and by kernels, read back by symbol and through cached `cudaGetSymbolAddress` pointers, plus a `__device__` pointer to a `cudaMalloc` buffer. The symbols must not move. |
 | `jit_modules` | Driver-API modules JIT-compiled from embedded PTX: one image loaded twice and another once with `cuModuleLoadDataEx` (identical images must not share globals), `cuLibraryLoadData`/CUkernel, per-module globals (`cuModuleGetGlobal`), 64 KiB of dynamic shared memory set by `cuFuncSetAttribute`/`cuKernelSetAttribute`, launched with `cuLaunchKernel`. |
+| `module_global_copies` | A driver-API module global (`cuModuleLoadData`/`cuModuleGetGlobal`) written in its middle through the address first looked up: `cuMemcpyHtoDAsync` from the host, `cuMemcpyDtoD` and a one-copy `cuMemcpyBatchAsync` (12.8 entry point, skipped on older drivers) from `cudaMalloc` buffers, and `cuMemsetD32`. The global must not move. |
 | `vmm_pools` | VMM (`cuMemAddressReserve`/`cuMemCreate`/`cuMemMap`/`cuMemSetAccess`), with an aliased mapping and a chunk remapped every iteration, and stream-ordered allocation (`cudaMallocAsync`/`cudaFreeAsync`) from the default pool and from a `cudaMemPoolCreate` pool with a release threshold. |
 
 ``` sh
 gpu_smr/host_register [/tmp/gate]
 gpu_smr/hostmem_ipc [world] [/tmp/gate]   # world 0 or none: all visible GPUs
-gpu_smr/cuda_ipc [/tmp/gate]               # likewise memcpy_async_pinned, kv_offload_heap, device_globals, jit_modules, vmm_pools
+gpu_smr/cuda_ipc [/tmp/gate]               # likewise memcpy_async_pinned, kv_offload_heap, device_globals, jit_modules, module_global_copies, vmm_pools
 kubectl create -f kubernetes/gpu/cuda-2xGPU-hostmem-ipc.yaml
 ```
