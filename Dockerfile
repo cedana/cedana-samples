@@ -70,7 +70,7 @@ find /app -name "*.o" -delete
 find /app -name "*.a" -delete
 EOT
 
-COPY --from=cuda-samples /cuda-samples/bin/ /app/gpu_smr/cuda-samples/bin/
+COPY --from=cuda-samples /cuda-samples/ /app/gpu_smr/cuda-samples/
 COPY --from=go-builder /src/go-counting/go-counting /app/cpu_smr/go-counting/go-counting
 COPY kubernetes/ /app/kubernetes/
 
@@ -101,6 +101,7 @@ rm -rf "${out}/gpu_smr/cuda-samples/bin"
 mkdir -p "${out}/gpu_smr/cuda-samples/bin"
 for s in $(sed 's/#.*//; s/[[:space:]]//g; /^$/d' /app/gpu_smr/cuda-samples/samples.txt); do
     if [ -f "${bin}/${s}" ]; then cp "${bin}/${s}" "${out}/gpu_smr/cuda-samples/bin/"; fi
+    if [ -f "${bin}/${s}.real" ]; then cp "${bin}/${s}.real" "${out}/gpu_smr/cuda-samples/bin/"; fi
 done
 EOT
 
