@@ -86,7 +86,7 @@ done
 
 # Fail loudly if nothing built, rather than ship an empty (falsely green) test.
 sample_count=$(find "${OUT_DIR}/bin" -maxdepth 1 -type f -executable \
-    ! -name '*.so*' ! -name '*.dll' | wc -l)
+    ! -name '*.so*' ! -name '*.dll' ! -name '*.real' | wc -l)
 if [ "${sample_count}" -eq 0 ]; then
     echo "ERROR: no cuda-samples binaries built into ${OUT_DIR}/bin (CUDA ${CUDA_VERSION}, ${SAMPLES_TAG})" >&2
     exit 1
